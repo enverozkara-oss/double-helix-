@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Double Helix Corner</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0f; font-family: 'Courier New', monospace; color: #aaa; overflow: hidden; }
+  canvas { display: block; }
+  #controls {
+    position: fixed; top: 16px; right: 16px;
+    background: rgba(10,10,20,0.9); border: 1px solid #222;
+    padding: 16px; width: 200px; font-size: 11px; letter-spacing: 0.05em;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  .ctrl { margin-bottom: 10px; }
+  .ctrl label { display: block; color: #666; margin-bottom: 3px; text-transform: uppercase; font-size: 10px; }
+  .ctrl input[type=range] { width: 100%; accent-color: #ff3fa4; }
+  .ctrl .val { color: #ff3fa4; float: right; }
+  h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: #444; margin-bottom: 12px; }
+  .btn {
+    width: 100%; padding: 6px; background: #111; border: 1px solid #333;
+    color: #aaa; font-family: 'Courier New', monospace; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; margin-top: 4px; display: block;
+  }
+  .btn:hover { border-color: #ff3fa4; color: #ff3fa4; }
+  .btn.active { border-color: #ff3fa4; color: #ff3fa4; background: #1a0010; }
+  #about-btn {
+    position: fixed; top: 16px; left: 16px;
+    background: rgba(10,10,20,0.9); border: 1px solid #222;
+    color: #666; font-family: 'Courier New', monospace; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer;
+    padding: 6px 12px;
+  }
+  #about-btn:hover { border-color: #ff3fa4; color: #ff3fa4; }
+  #about-panel {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(10,10,20,0.97); border: 1px solid #2a2a4a;
+    padding: 32px; width: 520px; max-width: 90vw; max-height: 80vh;
+    overflow-y: auto; display: none; z-index: 100;
+    font-family: 'Courier New', monospace; font-size: 11px; line-height: 1.7;
+    letter-spacing: 0.04em;
+  }
+  #about-panel h3 { color: #ff3fa4; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 16px; }
+  #about-panel h4 { color: #6688ff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; margin: 20px 0 8px; }
+  #about-panel p { color: #888; margin-bottom: 10px; }
+  #about-panel .key { color: #ff3fa4; }
+  #about-panel .close-btn {
+    display: block; width: 100%; padding: 8px; background: #111; border: 1px solid #333;
+    color: #aaa; font-family: 'Courier New', monospace; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; margin-top: 24px;
+  }
+  #about-panel .close-btn:hover { border-color: #ff3fa4; color: #ff3fa4; }
+  #about-panel table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  #about-panel td { padding: 4px 8px; color: #888; vertical-align: top; }
+  #about-panel td:first-child { color: #ff3fa4; white-space: nowrap; width: 140px; }
+    position: fixed; bottom: 16px; left: 16px;
+    background: rgba(10,10,20,0.92); border: 1px solid #222;
+    font-size: 10px; letter-spacing: 0.05em; font-family: 'Courier New', monospace;
+    max-width: calc(100vw - 240px); max-height: 220px;
+    display: flex; flex-direction: column;
+  }
+  #table-header {
+    padding: 8px 12px 4px; color: #444; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.15em; border-bottom: 1px solid #1a1a2a;
+  }
+  #table-wrap { overflow-y: auto; overflow-x: auto; flex: 1; }
+  #cut-table { border-collapse: collapse; width: 100%; }
+  #cut-table th {
+    padding: 4px 10px; color: #444; text-align: right; position: sticky; top: 0;
+    background: rgba(10,10,20,0.98); border-bottom: 1px solid #1a1a2a; white-space: nowrap;
+  }
+  #cut-table th:first-child, #cut-table td:first-child { text-align: left; }
+  #cut-table td { padding: 3px 10px; color: #888; text-align: right; white-space: nowrap; }
+  #cut-table tbody tr:hover td { color: #ff3fa4; background: rgba(255,60,160,0.05); }
+  #cut-table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  #info { position: fixed; bottom: 16px; left: 16px; font-size: 10px; color: #333; letter-spacing: 0.05em; }
+  #divider { border: none; border-top: 1px solid #1a1a2a; margin: 10px 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="controls">
+  <h2>Double Helix Corner</h2>
+  <div class="ctrl">
+    <label>Turns <span class="val" id="v-turns">2.0</span></label>
+    <input type="range" id="turns" min="0.5" max="5" step="0.25" value="2">
+  </div>
+  <div class="ctrl">
+    <label>Steps <span class="val" id="v-steps">48</span></label>
+    <input type="range" id="steps" min="1" max="120" step="1" value="48">
+  </div>
+  <div class="ctrl">
+    <label>Wall Height <span class="val" id="v-height">400</span></label>
+    <input type="range" id="height" min="100" max="600" step="10" value="400">
+  </div>
+  <div class="ctrl">
+    <label>Orbit Distance <span class="val" id="v-radius">120</span></label>
+    <input type="range" id="radius" min="40" max="300" step="10" value="120">
+  </div>
+  <div class="ctrl">
+    <label>Start Height <span class="val" id="v-starth">0</span></label>
+    <input type="range" id="starth" min="0" max="500" step="10" value="0">
+  </div>
+  <div class="ctrl">
+    <label>Start Angle <span class="val" id="v-startangle">0</span>°</label>
+    <input type="range" id="startangle" min="0" max="90" step="5" value="0">
+  </div>
+  <div class="ctrl">
+    <label>Timber Size <span class="val" id="v-timber">19</span>mm</label>
+    <input type="range" id="timber" min="5" max="50" step="1" value="19">
+  </div>
+  <div class="ctrl">
+    <label>Grid Divisions <span class="val" id="v-grid">10</span></label>
+    <input type="range" id="grid" min="4" max="24" step="1" value="10">
+  </div>
+  <hr id="divider">
+  <div class="ctrl">
+    <label>Rotation <span class="val" id="v-rot">30</span>°</label>
+    <input type="range" id="rot" min="0" max="360" step="1" value="30">
+  </div>
+  <div class="ctrl">
+    <label>Elevation <span class="val" id="v-elev">25</span>°</label>
+    <input type="range" id="elev" min="-85" max="85" step="1" value="-42">
+  </div>
+  <hr id="divider">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">
+    <button class="btn" id="view-corner" style="margin-top:0">⌐ Corner</button>
+    <button class="btn" id="view-front" style="margin-top:0">▣ Front</button>
+    <button class="btn" id="view-side" style="margin-top:0">▷ Side</button>
+    <button class="btn" id="view-top" style="margin-top:0">▽ Top</button>
+  </div>
+  <hr id="divider">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">
+    <button class="btn" id="tog-wall" style="margin-top:0">Start: Wall A</button>
+    <button class="btn" id="tog-dir" style="margin-top:0">↑ Rising</button>
+    <button class="btn" id="tog-spin" style="margin-top:0" style="grid-column:span 2">↻ Clockwise</button>
+  </div>
+  <button class="btn" id="toggle-helix">Helix: ON</button>
+  <button class="btn" id="toggle-floor">Floor: ON</button>
+  <button class="btn" id="draw-mode">✦ Draw Line Mode</button>
+  <button class="btn" id="clear-lines">Clear Lines</button>
+</div>
+
+<button id="about-btn">? About</button>
+
+<div id="about-panel">
+  <h3>Double Helix Corner</h3>
+  <p>A parametric 3D geometry tool for designing a double helix LED installation in a 90° corner. Conceived by Enver Ozkara / EEC Builders. Born from a piece of string, some bolts, and a plywood jig.</p>
+
+  <h4>The Concept</h4>
+  <p>Two independent helical paths orbit a corner simultaneously — one rising, one descending — connected by timber rungs like the base pairs of a DNA strand. Each rung represents a 19×19mm timber with an LED strip. The walls act as hard surfaces: any rung passing behind a wall is clipped at the face.</p>
+
+  <h4>Navigating the 3D View</h4>
+  <table>
+    <tr><td>Drag</td><td>Orbit the camera around the corner</td></tr>
+    <tr><td>Scroll</td><td>Zoom in / out</td></tr>
+    <tr><td>Preset buttons</td><td>Snap to Corner, Front, Side, or Top view</td></tr>
+  </table>
+
+  <h4>Controls</h4>
+  <table>
+    <tr><td>Turns</td><td>How many quarter-circle sweeps the helix makes</td></tr>
+    <tr><td>Steps</td><td>Number of LED rungs</td></tr>
+    <tr><td>Wall Height</td><td>Total height of the installation (mm)</td></tr>
+    <tr><td>Orbit Distance</td><td>How far the helix sits from the corner edge (mm)</td></tr>
+    <tr><td>Start Height</td><td>Height at which the helix begins</td></tr>
+    <tr><td>Start Angle</td><td>Where on the quarter circle the helix begins (0° = Wall A, 90° = Wall B)</td></tr>
+    <tr><td>Timber Size</td><td>Cross-section of each rung (mm)</td></tr>
+    <tr><td>Start Wall</td><td>Which wall Helix A originates from</td></tr>
+    <tr><td>Rising / Descending</td><td>Direction of travel up or down the wall</td></tr>
+    <tr><td>CW / Anti-CW</td><td>Clockwise or anticlockwise spin around the corner</td></tr>
+  </table>
+
+  <h4>Cut Geometry Table</h4>
+  <p>The table at the bottom shows fabrication data for every rung — length, pitch, plan angle, miter and bevel angles for compound mitre cuts. Updates live as you adjust any parameter.</p>
+
+  <h4>Draw Mode</h4>
+  <p>Click <span class="key">✦ Draw Line Mode</span> to place custom lines between any two grid nodes. Useful for sketching your own geometry on top of the helix. Click <span class="key">Clear Lines</span> to remove them.</p>
+
+  <h4>Saved Configuration</h4>
+  <table>
+    <tr><td>Turns</td><td>0.5</td></tr>
+    <tr><td>Steps</td><td>12</td></tr>
+    <tr><td>Wall Height</td><td>400mm</td></tr>
+    <tr><td>Orbit Distance</td><td>210mm</td></tr>
+    <tr><td>Start Height</td><td>60mm</td></tr>
+    <tr><td>Timber Size</td><td>19mm</td></tr>
+    <tr><td>Start Wall</td><td>A · Rising · Clockwise</td></tr>
+  </table>
+
+  <h4>Units</h4>
+  <p>All dimensions are in millimetres. The corner origin is at (0, 0, 0). Wall A extends in the −X direction. Wall B extends in the +Z direction. Height is the Y axis.</p>
+
+  <button class="close-btn" id="close-about">Close</button>
+</div>
+  <div id="table-header">CUT GEOMETRY</div>
+  <div id="table-wrap">
+    <table id="cut-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Length</th>
+          <th>Pitch °</th>
+          <th>Plan °</th>
+          <th>Miter °</th>
+          <th>Bevel °</th>
+        </tr>
+      </thead>
+      <tbody id="cut-tbody"></tbody>
+    </table>
+  </div>
+</div>
+<div id="info">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// Camera
+let camRot = 35, camElev = -42, camZoom = 0.75;
+let isDragging = false, lastX = 0, lastY = 0, dragMoved = false;
+
+canvas.addEventListener('mousedown', e => {
+  if (e.target !== canvas) return;
+  isDragging = true; dragMoved = false;
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+  if (drawMode) return; // don't orbit in draw mode
+  camRot += dx * 0.5;
+  camElev = Math.max(-85, Math.min(85, camElev - dy * 0.3));
+  lastX = e.clientX; lastY = e.clientY;
+  document.getElementById('v-rot').textContent = Math.round(((camRot%360)+360)%360);
+  document.getElementById('v-elev').textContent = Math.round(camElev);
+  document.getElementById('rot').value = ((camRot % 360) + 360) % 360;
+  document.getElementById('elev').value = camElev;
+});
+canvas.addEventListener('mouseup', e => {
+  if (!dragMoved) handleClick(e.clientX, e.clientY);
+  isDragging = false;
+});
+canvas.addEventListener('wheel', e => { camZoom = Math.max(0.3, Math.min(3, camZoom - e.deltaY * 0.001)); });
+
+// Touch orbit
+canvas.addEventListener('touchstart', e => { isDragging = true; dragMoved = false; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (drawMode) return;
+  const dx = e.touches[0].clientX - lastX, dy = e.touches[0].clientY - lastY;
+  if (Math.abs(dx)+Math.abs(dy) > 3) dragMoved = true;
+  camRot += dx * 0.5;
+  camElev = Math.max(-85, Math.min(85, camElev - dy * 0.3));
+  lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+}, { passive: false });
+canvas.addEventListener('touchend', e => {
+  if (!dragMoved && e.changedTouches[0]) handleClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+  isDragging = false;
+});
+
+// State
+document.getElementById('about-btn').onclick = () => {
+  document.getElementById('about-panel').style.display = 'block';
+};
+document.getElementById('close-about').onclick = () => {
+  document.getElementById('about-panel').style.display = 'none';
+};
+
+let showFloor = true, showHelix = true, drawMode = false;
+let pendingPoint = null; // first click in draw mode
+let userLines = []; // [{a:[x,y,z], b:[x,y,z]}]
+let hoverPoint = null; // nearest grid point to mouse
+
+// All grid points in 3D — rebuilt each frame
+let gridPoints3D = [];
+
+const params = { turns: 2, steps: 48, height: 400, radius: 120, timber: 19, grid: 10, starth: 0, startangle: 0 };
+let startWall = 'A'; // 'A' or 'B'
+let dirRising = true; // rising or descending
+let spinCW = true; // clockwise or anticlockwise
+
+function bindControl(id, key, display) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    params[key] = parseFloat(el.value);
+    document.getElementById(display).textContent = el.value;
+  });
+}
+bindControl('turns','turns','v-turns');
+bindControl('steps','steps','v-steps');
+bindControl('height','height','v-height');
+bindControl('radius','radius','v-radius');
+bindControl('timber','timber','v-timber');
+bindControl('grid','grid','v-grid');
+bindControl('starth','starth','v-starth');
+bindControl('startangle','startangle','v-startangle');
+
+document.getElementById('tog-wall').onclick = function() {
+  startWall = startWall === 'A' ? 'B' : 'A';
+  this.textContent = `Start: Wall ${startWall}`;
+};
+document.getElementById('tog-dir').onclick = function() {
+  dirRising = !dirRising;
+  this.textContent = dirRising ? '↑ Rising' : '↓ Descending';
+};
+document.getElementById('tog-spin').onclick = function() {
+  spinCW = !spinCW;
+  this.textContent = spinCW ? '↻ Clockwise' : '↺ Anti-CW';
+};
+document.getElementById('rot').addEventListener('input', e => { camRot = parseFloat(e.target.value); document.getElementById('v-rot').textContent = e.target.value; });
+document.getElementById('elev').addEventListener('input', e => { camElev = parseFloat(e.target.value); document.getElementById('v-elev').textContent = e.target.value; });
+
+document.getElementById('toggle-floor').onclick = function() { showFloor = !showFloor; this.textContent = `Floor: ${showFloor?'ON':'OFF'}`; };
+document.getElementById('toggle-helix').onclick = function() { showHelix = !showHelix; this.textContent = `Helix: ${showHelix?'ON':'OFF'}`; };
+
+const presets = {
+  'view-corner': { rot: 35,  elev: -42, zoom: 0.75 },
+  'view-front':  { rot: 0,   elev: -8,  zoom: 1.1 },
+  'view-side':   { rot: 90,  elev: -8,  zoom: 1.1 },
+  'view-top':    { rot: 45,  elev: -82, zoom: 0.9 },
+};
+Object.entries(presets).forEach(([id, p]) => {
+  document.getElementById(id).onclick = () => {
+    camRot = p.rot; camElev = p.elev; camZoom = p.zoom;
+    document.getElementById('rot').value = p.rot;
+    document.getElementById('elev').value = p.elev;
+    document.getElementById('v-rot').textContent = p.rot;
+    document.getElementById('v-elev').textContent = p.elev;
+  };
+});
+document.getElementById('clear-lines').onclick = () => { userLines = []; pendingPoint = null; };
+document.getElementById('draw-mode').onclick = function() {
+  drawMode = !drawMode;
+  this.classList.toggle('active', drawMode);
+  document.getElementById('mode-indicator').style.display = drawMode ? 'block' : 'none';
+  if (!drawMode) pendingPoint = null;
+};
+
+// Track mouse for hover snapping
+let mouseX = 0, mouseY = 0;
+canvas.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+// 3D projection
+function project(x, y, z) {
+  const rRad = camRot * Math.PI / 180;
+  const eRad = camElev * Math.PI / 180;
+  const rx = x * Math.cos(rRad) - z * Math.sin(rRad);
+  const rz = x * Math.sin(rRad) + z * Math.cos(rRad);
+  const ry = y * Math.cos(eRad) + rz * Math.sin(eRad);
+  const rz2 = -y * Math.sin(eRad) + rz * Math.cos(eRad);
+  const scale = camZoom * 1.2;
+  const fov = 800;
+  const depth = fov + rz2;
+  const px = (rx / depth) * fov * scale + W / 2;
+  const py = (-ry / depth) * fov * scale + H / 2 + H * 0.12;
+  return [px, py, rz2];
+}
+
+function line3d(x1,y1,z1,x2,y2,z2,color,width=1,alpha=1) {
+  const [px1,py1] = project(x1,y1,z1);
+  const [px2,py2] = project(x2,y2,z2);
+  ctx.beginPath();
+  ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = width;
+  ctx.moveTo(px1,py1); ctx.lineTo(px2,py2); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function fillQuad(corners, color, alpha) {
+  const pts = corners.map(([x,y,z]) => project(x,y,z));
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1;
+}
+
+function getHelixPos(t, phase, radius) {
+  const { turns, height, starth, startangle } = params;
+  const spinDir = spinCW ? 1 : -1;
+  const startPhase = phase + startangle * Math.PI / 180;
+  const angle = startPhase + spinDir * t * turns * Math.PI / 2;
+  const yStart = starth;
+  const yEnd = starth + height;
+  const y = dirRising ? yStart + t * (yEnd - yStart) : yEnd - t * (yEnd - yStart);
+  return {
+    x: -radius * Math.cos(angle),
+    y,
+    z:  radius * Math.sin(angle),
+    angle
+  };
+}
+
+function getBladeCorners(pos, timberSize, selfRot) {
+  const half = timberSize / 2;
+  const { x, y, z, angle } = pos;
+
+  // Tangent along orbit in XZ — this is the spin axis (long axis of timber)
+  const tx = -Math.sin(angle), tz = Math.cos(angle);
+
+  // Two perpendicular axes to the tangent: up (Y) and inward normal (XZ)
+  // These are the axes A and B ends swing through as timber spins anticlockwise
+  const nx = -Math.cos(angle), nz = -Math.sin(angle); // inward normal
+  // ny = 0 (stays in XZ plane)
+
+  // Rotate around the tangent axis by selfRot (anticlockwise = negative)
+  // End A = +tangent direction, End B = -tangent direction
+  // The cross-section rotates: up axis spins into normal, anticlockwise
+  const cosS = Math.cos(-selfRot), sinS = Math.sin(-selfRot);
+
+  // Rotated up vector (cross-section vertical)
+  const ux = sinS * nx, uy = cosS, uz = sinS * nz;
+
+  // A end = +tangent, B end = -tangent
+  // Each end offset by rotated up/down
+  return [
+    [x + tx*half + ux*half, y + uy*half, z + tz*half + uz*half], // A-top
+    [x + tx*half - ux*half, y - uy*half, z + tz*half - uz*half], // A-bottom
+    [x - tx*half - ux*half, y - uy*half, z - tz*half - uz*half], // B-bottom
+    [x - tx*half + ux*half, y + uy*half, z - tz*half + uz*half], // B-top
+  ];
+}
+
+function lerpColor(c1,c2,t) {
+  const p = c => [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+  const [r1,g1,b1]=p(c1),[r2,g2,b2]=p(c2);
+  return `rgb(${Math.round(r1+(r2-r1)*t)},${Math.round(g1+(g2-g1)*t)},${Math.round(b1+(b2-b1)*t)})`;
+}
+
+// Find nearest grid point to screen pos
+function findNearestGridPoint(sx, sy) {
+  let best = null, bestDist = Infinity;
+  for (const pt of gridPoints3D) {
+    const [px,py] = project(pt[0],pt[1],pt[2]);
+    const d = Math.hypot(px-sx, py-sy);
+    if (d < bestDist) { bestDist = d; best = pt; }
+  }
+  return bestDist < 28 ? best : null;
+}
+
+function handleClick(sx, sy) {
+  if (!drawMode) return;
+  const pt = findNearestGridPoint(sx, sy);
+  if (!pt) return;
+  if (!pendingPoint) {
+    pendingPoint = pt;
+  } else {
+    userLines.push({ a: pendingPoint, b: pt });
+    pendingPoint = null;
+  }
+}
+
+function buildGridPoints(wallW, wallH, gridDiv) {
+  gridPoints3D = [];
+  // Wall 1: Z=0 plane, X from -wallW to 0, Y from 0 to wallH
+  for (let i=0; i<=gridDiv; i++) {
+    for (let j=0; j<=gridDiv; j++) {
+      const x = -(i/gridDiv)*wallW;
+      const y = (j/gridDiv)*wallH;
+      gridPoints3D.push([x, y, 0, 'wallZ']);
+    }
+  }
+  // Wall 2: X=0 plane, Z from 0 to wallW, Y from 0 to wallH
+  for (let i=0; i<=gridDiv; i++) {
+    for (let j=0; j<=gridDiv; j++) {
+      const z = (i/gridDiv)*wallW;
+      const y = (j/gridDiv)*wallH;
+      gridPoints3D.push([0, y, z, 'wallX']);
+    }
+  }
+  // Floor: X from -wallW to 0, Z from 0 to wallW
+  for (let i=0; i<=gridDiv; i++) {
+    for (let j=0; j<=gridDiv; j++) {
+      const x = -(i/gridDiv)*wallW;
+      const z = (j/gridDiv)*wallW;
+      gridPoints3D.push([x, 0, z, 'floor']);
+    }
+  }
+}
+
+function drawWallGrid(wallW, wallH, gridDiv) {
+  const cols = gridDiv;
+  // Wall A (z=0, extends -X): blue
+  for (let i=0; i<=cols; i++) {
+    const x = -(i/cols)*wallW;
+    line3d(x,0,0, x,wallH,0, '#1a2a4a', 0.8, 0.8);
+  }
+  for (let j=0; j<=cols; j++) {
+    const y = (j/cols)*wallH;
+    line3d(-wallW,y,0, 0,y,0, '#1a2a4a', 0.8, 0.8);
+  }
+  // Wall B (x=0, extends +Z): teal
+  for (let i=0; i<=cols; i++) {
+    const z = (i/cols)*wallW;
+    line3d(0,0,z, 0,wallH,z, '#0d3a33', 0.8, 0.8);
+  }
+  for (let j=0; j<=cols; j++) {
+    const y = (j/cols)*wallH;
+    line3d(0,y,0, 0,y,wallW, '#0d3a33', 0.8, 0.8);
+  }
+  // Floor: amber tint
+  if (showFloor) {
+    for (let i=0; i<=cols; i++) {
+      const v = (i/cols)*wallW;
+      line3d(-wallW,0,v, 0,0,v, '#2a1f00', 0.8, 0.8);
+      line3d(-v,0,0, -v,0,wallW, '#2a1f00', 0.8, 0.8);
+    }
+  }
+
+  // Grid node dots (only in draw mode)
+  if (drawMode) {
+    for (const pt of gridPoints3D) {
+      const [px,py] = project(pt[0],pt[1],pt[2]);
+      const isHover = hoverPoint && hoverPoint[0]===pt[0] && hoverPoint[1]===pt[1] && hoverPoint[2]===pt[2];
+      const isPending = pendingPoint && pendingPoint[0]===pt[0] && pendingPoint[1]===pt[1] && pendingPoint[2]===pt[2];
+      ctx.beginPath();
+      ctx.arc(px, py, isPending ? 5 : isHover ? 4 : 2, 0, Math.PI*2);
+      ctx.fillStyle = isPending ? '#ff3fa4' : isHover ? '#ffffff' : '#334';
+      ctx.globalAlpha = isPending ? 1 : isHover ? 0.9 : 0.5;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawUserLines() {
+  for (const ln of userLines) {
+    line3d(...ln.a.slice(0,3), ...ln.b.slice(0,3), '#ff3fa4', 1.8, 0.9);
+    // dots at endpoints
+    const [pax,pay] = project(...ln.a.slice(0,3));
+    const [pbx,pby] = project(...ln.b.slice(0,3));
+    ctx.beginPath(); ctx.arc(pax,pay,3,0,Math.PI*2); ctx.fillStyle='#ff3fa4'; ctx.globalAlpha=0.8; ctx.fill(); ctx.globalAlpha=1;
+    ctx.beginPath(); ctx.arc(pbx,pby,3,0,Math.PI*2); ctx.fillStyle='#ff3fa4'; ctx.globalAlpha=0.8; ctx.fill(); ctx.globalAlpha=1;
+  }
+  // In-progress line from pending to hover
+  if (pendingPoint && hoverPoint) {
+    const [pax,pay] = project(...pendingPoint.slice(0,3));
+    const [pbx,pby] = project(...hoverPoint.slice(0,3));
+    ctx.beginPath(); ctx.setLineDash([4,4]); ctx.strokeStyle='#ff3fa4'; ctx.globalAlpha=0.4; ctx.lineWidth=1;
+    ctx.moveTo(pax,pay); ctx.lineTo(pbx,pby); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha=1;
+  }
+}
+
+function updateTable(data) {
+  const tbody = document.getElementById('cut-tbody');
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td>${r.rung}</td>
+      <td>${r.length}</td>
+      <td>${r.pitch}</td>
+      <td>${r.plan}</td>
+      <td>${r.miter}</td>
+      <td>${r.bevel}</td>
+    </tr>`).join('');
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+
+  const { turns, steps, height, radius, timber, grid } = params;
+  const N = Math.round(steps);
+  const wallH = height * 1.15;
+  const wallW = radius * 2.8;
+  const gridDiv = Math.round(grid);
+
+  // Build grid points for snapping
+  buildGridPoints(wallW, wallH, gridDiv);
+
+  // Update hover point
+  hoverPoint = drawMode ? findNearestGridPoint(mouseX, mouseY) : null;
+
+  // Walls always visible
+  // Wall A: z=0 plane, extends in -X direction
+  fillQuad([[-wallW,0,0],[0,0,0],[0,wallH,0],[-wallW,wallH,0]], '#0d0d18', 0.9);
+  // Wall B: x=0 plane, extends in +Z direction
+  fillQuad([[0,0,0],[0,0,wallW],[0,wallH,wallW],[0,wallH,0]], '#0b0b16', 0.9);
+
+  // Floor (toggleable): y=0, spans -X and +Z
+  if (showFloor) {
+    fillQuad([[-wallW,0,0],[0,0,0],[0,0,wallW],[-wallW,0,wallW]], '#0c0c14', 0.85);
+  }
+
+  // Grid
+  drawWallGrid(wallW, wallH, gridDiv);
+
+  // Corner edge
+  line3d(0,0,0, 0,wallH,0, '#2a2a4a', 1);
+  line3d(0,0,0, -wallW,0,0, '#1a1a30', 0.7);  // floor along wall A
+  line3d(0,0,0, 0,0,wallW, '#1a1a30', 0.7);   // floor along wall B
+
+  // Clip segment to room: x<=0 (wall A at x=0) AND z>=0 (wall B at z=0)
+  function clipSegment(p1, p2) {
+    let t0 = 0, t1 = 1;
+    const dx = p2[0]-p1[0], dy = p2[1]-p1[1], dz = p2[2]-p1[2];
+
+    // Clip x <= 0: parametric t where x=0 is x1 + t*dx = 0 → t = -x1/dx
+    if (Math.abs(dx) > 1e-10) {
+      const tc = -p1[0] / dx;
+      if (dx > 0) t1 = Math.min(t1, tc); // moving toward wall, clip exit
+      else        t0 = Math.max(t0, tc); // moving away from wall, clip entry
+    } else if (p1[0] > 0) return null;  // parallel, outside
+
+    // Clip z >= 0: t where z=0 is z1 + t*dz = 0 → t = -z1/dz
+    if (Math.abs(dz) > 1e-10) {
+      const tc = -p1[2] / dz;
+      if (dz < 0) t1 = Math.min(t1, tc); // moving toward z=0, clip exit
+      else        t0 = Math.max(t0, tc); // moving away from z=0, clip entry
+    } else if (p1[2] < 0) return null;  // parallel, outside
+
+    if (t0 >= t1 - 1e-10) return null;
+    return [
+      [p1[0]+t0*dx, p1[1]+t0*dy, p1[2]+t0*dz],
+      [p1[0]+t1*dx, p1[1]+t1*dy, p1[2]+t1*dz]
+    ];
+  }
+
+  function line3dClipped(p1, p2, color, width, alpha) {
+    const seg = clipSegment(p1, p2);
+    if (seg) line3d(...seg[0], ...seg[1], color, width, alpha);
+  }
+
+  // Cut geometry table
+  let cutData = [];
+
+  // Helix
+  if (showHelix) {
+    const helixA = [], helixB = [];
+    cutData = [];
+    for (let i=0; i<=N; i++) {
+      const t = i/N;
+      // Phase: wall A starts at angle=0 (x=-r,z=0), wall B starts at PI/2 (x=0,z=r)
+      const phaseA = startWall === 'A' ? 0 : Math.PI/2;
+      const phaseB = startWall === 'A' ? Math.PI/2 : 0;
+      helixA.push(getHelixPos(t,   phaseA, radius));
+      helixB.push(getHelixPos(1-t, phaseB, radius));
+    }
+
+    // DNA rungs
+    for (let i=0; i<=N; i++) {
+      const t = i/N;
+      const colorRung = lerpColor('#ffffff','#ff3fa4',t);
+      const pA = [helixA[i].x, helixA[i].y, helixA[i].z];
+      const pB = [helixB[i].x, helixB[i].y, helixB[i].z];
+      line3dClipped(pA, pB, colorRung, 2, 0.9);
+      if (helixA[i].x <= 0 && helixA[i].z >= 0) {
+        const [sax,say] = project(...pA);
+        ctx.beginPath(); ctx.arc(sax,say,2.5,0,Math.PI*2); ctx.fillStyle=colorRung; ctx.globalAlpha=0.9; ctx.fill(); ctx.globalAlpha=1;
+      }
+      if (helixB[i].x <= 0 && helixB[i].z >= 0) {
+        const [sbx,sby] = project(...pB);
+        ctx.beginPath(); ctx.arc(sbx,sby,2.5,0,Math.PI*2); ctx.fillStyle=colorRung; ctx.globalAlpha=0.9; ctx.fill(); ctx.globalAlpha=1;
+      }
+
+      // Cut geometry for this rung
+      const dx = pB[0]-pA[0], dy = pB[1]-pA[1], dz = pB[2]-pA[2];
+      const len3d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      const lenH  = Math.sqrt(dx*dx + dz*dz); // horizontal length
+      const pitch = Math.atan2(dy, lenH) * 180/Math.PI;
+      const plan  = Math.atan2(dz, -dx) * 180/Math.PI; // bearing in XZ
+      // End cut: angle between timber axis and each face normal
+      // For a square section square to world, end cut = compound of pitch + plan
+      // Miter (horizontal cut angle) and bevel (vertical cut angle) at each end
+      // Since both ends are free (not wall-terminated), cut is square (90°) unless otherwise needed
+      // But we compute the face angles anyway for reference
+      const miter = Math.atan2(dz, -dx) * 180/Math.PI;
+      const bevel = Math.atan2(dy, lenH) * 180/Math.PI;
+
+      cutData.push({
+        rung: i+1,
+        ax: pA[0].toFixed(1), ay: pA[1].toFixed(1), az: pA[2].toFixed(1),
+        bx: pB[0].toFixed(1), by: pB[1].toFixed(1), bz: pB[2].toFixed(1),
+        length: len3d.toFixed(1),
+        pitch:  pitch.toFixed(1),
+        plan:   plan.toFixed(1),
+        miter:  miter.toFixed(1),
+        bevel:  bevel.toFixed(1),
+      });
+    }
+
+    // Helix backbones
+    for (let i=0; i<N; i++) {
+      const pA0 = [helixA[i].x,helixA[i].y,helixA[i].z];
+      const pA1 = [helixA[i+1].x,helixA[i+1].y,helixA[i+1].z];
+      const pB0 = [helixB[i].x,helixB[i].y,helixB[i].z];
+      const pB1 = [helixB[i+1].x,helixB[i+1].y,helixB[i+1].z];
+      line3dClipped(pA0, pA1, '#ff228866', 1, 0.5);
+      line3dClipped(pB0, pB1, '#ffaa0066', 1, 0.5);
+    }
+
+    // Update table
+    updateTable(cutData);
+  }
+
+  // User drawn lines
+  drawUserLines();
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
